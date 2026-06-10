@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Chrra-Managementer</title>
+    
+    <!-- 📱 アプリ化（ホーム画面追加時）のための設定 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Chrra-Mgt">
+    <meta name="theme-color" content="#2c3e50">
+
+    <style>
+        :root {
+            --bg-color: #f4f6f9;
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --success-color: #2ecc71;
+            --danger-color: #e74c3c;
+            --warning-color: #f1c40f;
+            --purple-color: #9b59b6;
+            --card-bg: #ffffff;
+            --border-color: #dcdde1;
+        }
+        
+        /* 🎨 アプリらしい挙動にするためのベースCSS */
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color); color: #333; margin: 0; padding: 0;
+            -webkit-user-select: none; /* テキストの意図しない選択を禁止 */
+            user-select: none;
+            -webkit-tap-highlight-color: transparent; /* タップ時のハイライトを消す */
+        }
+        
+        /* 入力エリアなど、ユーザーが記述する場所は選択・入力を許可 */
+        input, textarea, select {
+            -webkit-user-select: text;
+            user-select: text;
+            width: 100%; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; font-size: 14px;
+        }
+
+        nav {
+            background-color: var(--primary-color); padding: 12px 20px;
+            display: flex; justify-content: space-between; align-items: center; color: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2); flex-wrap: wrap; gap: 10px;
+        }
+        nav h1 { margin: 0; font-size: 18px; font-weight: bold; letter-spacing: 0.5px; }
+        
+        .nav-buttons { display: flex; flex-wrap: wrap; gap: 2px; }
+        .nav-buttons button {
+            background: transparent; color: #bdc3c7; border: none;
+            padding: 8px 12px; font-size: 12px; font-weight: bold; cursor: pointer; transition: color 0.2s;
+            touch-action: manipulation; /* スマホタップの遅延を解消 */
+        }
+        .nav-buttons button.active { color: white; border-bottom: 3px solid var(--accent-color); }
+        
+        .container { max-width: 1400px; margin: 20px auto; padding: 0 15px; box-sizing: border-box; }
+        .page { display: none; }
+        .page.active { display: block; }
+        .card { background: var(--card-bg); padding: 18px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        
+        h2 { margin-top: 0; border-left: 5px solid var(--accent-color); padding-left: 10px; color: var(--primary-color); font-size: 16px; }
+        h3 { color: var(--primary-color); border-bottom: 1px solid var(--border-color); padding-bottom: 5px; margin-top: 15px; font-size: 14px; }
+        
+        .form-group { margin-bottom: 12px; }
+        .form-row, .form-row-3, .form-row-4 { display: grid; gap: 10px; margin-bottom: 10px; }
+        .form-row { grid-template-columns: 1fr 1fr; }
+        .form-row-3 { grid-template-columns: 1fr 1fr 1fr; }
+        .form-row-4 { grid-template-columns: repeat(4, 1fr); }
+        
+        @media(max-width: 768px) {
+            .form-row, .form-row-3, .form-row-4 { grid-template-columns: 1fr; }
+        }
+
+        label { display: block; margin-bottom: 4px; font-weight: bold; font-size: 11px; color: #555; }
+        
+        .btn { background-color: var(--accent-color); color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; touch-action: manipulation; }
+        .btn:hover { opacity: 0.9; }
+        .btn-danger { background-color: var(--danger-color); }
+        .btn-success { background-color: var(--success-color); }
+        .btn-warning { background-color: var(--warning-color); color: #333; }
+        .btn-small { padding: 4px 8px; font-size: 11px; margin-left: 2px; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; background: white; margin-bottom: 12px; }
+        th, td { border: 1px solid var(--border-color); padding: 10px; text-align: left; font-size: 12px; }
+        th { background-color: #f1f2f6; color: var(--primary-color); }
+
+        .sub-tabs { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 4px; }
+        .sub-tab-btn { background: #e2e8f0; border: none; padding: 6px 12px; font-size: 12px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .sub-tab-btn.active { background: var(--primary-color); color: white; }
+
+        /* カレンダー表示 */
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; background: #e1e4e8; padding: 4px; border-radius: 4px; }
+        .calendar-day-header { background: #2c3e50; color: white; text-align: center; font-size: 11px; padding: 6px 0; font-weight: bold; }
+        .calendar-cell { background: white; min-height: 120px; padding: 4px; font-size: 11px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; }
+        .calendar-event { background: #e8f4fd; border-left: 2px solid var(--accent-color); padding: 4px; margin-top: 4px; font-size: 10px; border-radius: 2px; cursor: pointer; touch-action: manipulation; }
+        .calendar-event:hover { background: #d0e7f9; }
+        .calendar-event.pres { background: #fff3cd; border-left-color: #f39c12; color: #333; }
+        
+        /* タイムライン */
+        .timeline { position: relative; padding: 10px 0; margin-top: 15px; }
+        .timeline-item { display: flex; margin-bottom: 15px; position: relative; }
+        .timeline-time { width: 100px; font-weight: bold; font-size: 13px; color: var(--primary-color); flex-shrink: 0; }
+        .timeline-badge { width: 12px; height: 12px; border-radius: 50%; background: var(--accent-color); position: absolute; left: 105px; top: 4px; z-index: 2; }
+        .timeline-badge.move { background: var(--purple-color); }
+        .timeline-badge.meeting { background: #e67e22; }
+        .timeline-content { margin-left: 30px; background: #f8f9fa; padding: 10px; border-radius: 6px; border-left: 4px solid var(--accent-color); width: 100%; box-sizing: border-box; }
+        .timeline-content.move { border-left-color: var(--purple-color); background: #f5f0f9; }
+        .timeline-line { position: absolute; left: 110px; top: 0; bottom: 0; width: 2px; background: var(--border-color); z-index: 1; }
+
+        .history-log { background: #1e272e; color: #f5f6fa; padding: 12px; border-radius: 4px; font-family: monospace; font-size: 12px; max-height: 250px; overflow-y: auto; }
+        .inline-input-group { display: flex; gap: 5px; }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <h1>🚀 Chrra-Managementer</h1>
+        <div class="nav-buttons">
+            <button id="nav-input" class="active" onclick="switchPage('input')">🛠️ 組織登録</button>
+            <button id="nav-chart" onclick="switchPage('chart')">📊 組織図</button>
+            <button id="nav-dept-view" onclick="switchPage('dept-view')">🏬 部署個別ダッシュボード</button>
+            <button id="nav-emp" onclick="switchPage('emp')">👤 従業員名簿</button>
+            <button id="nav-projects" onclick="switchPage('projects')">🚀 PJボード</button>
+            <button id="nav-calendar" onclick="switchPage('calendar')">📅 カレンダー・予定追加</button>
+            <button id="nav-timeline-day" onclick="switchPage('timeline-day')">⏰ 社長1日の動きビュー</button>
+            <button id="nav-visitors" onclick="switchPage('visitors')">👥 面会者・顧客リスト</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- 組織系基本構造の維持 -->
+        <div id="page-input" class="page active">
+            <div class="card" id="root-init-card">
+                <h2>🏢 最上位親会社の新規立ち上げ</h2>
+                <input type="text" id="rootName" placeholder="最上位の会社名を入力してください">
+                <button class="btn" style="margin-top:10px;" onclick="initRootCompany()">最上位として新規作成</button>
+            </div>
+            <div id="editor-container" class="card" style="display:none;">
+                <h2>⚙️ 組織・情報追加設定</h2>
+                <div style="background: #edf2f7; padding: 10px; border-radius: 4px;">現在の選択組織: <span id="selected-node-name" style="font-weight:bold; color:var(--accent-color);">未選択</span></div>
+                <div class="form-group" style="margin-top:10px;">
+                    <input type="text" id="newName" placeholder="追加する部署・下位組織名">
+                    <button class="btn btn-success" style="margin-top:5px;" onclick="addChildNode()">追加する</button>
+                </div>
+            </div>
+            <div class="card"><h2>組織階層ツリー</h2><div id="input-tree-root"></div></div>
+        </div>
+        
+        <div id="page-chart" class="page"><div class="card"><h2>📊 組織図マップ</h2><div id="chart-tree-root"></div></div></div>
+        <div id="page-dept-view" class="page"><div class="card"><h2>🏬 部署個別ダッシュボード</h2><select id="deptViewSelect"></select></div></div>
+        <div id="page-emp" class="page"><div class="card"><h2>👤 従業員名簿</h2><table id="emp-main-table"><thead><tr><th>名前</th><th>所属</th></tr></thead><tbody></tbody></table></div></div>
+        <div id="page-projects" class="page"><div class="card"><h2>🚀 プロジェクトボード</h2><table id="project-main-table"><thead><tr><th>PJ名</th><th>納期</th></tr></thead><tbody></tbody></table></div></div>
+
+        <!-- ================= カレンダー・予定追加ページ ================= -->
+        <div id="page-calendar" class="page">
+            <div class="card">
+                <h2>📅 社長カレンダー ＆ プロジェクト合同カレンダーボード</h2>
+                
+                <div style="background:#edf2f7; padding:15px; border-radius:6px; margin-bottom:15px;">
+                    <h4 style="margin-top:0;">👑 社長スケジュール・新規予定登録</h4>
+                    <div class="form-row-3">
+                        <div><label>📝 予定タイトル</label><input type="text" id="presEventTitle" placeholder="例: A社トップ面談"></div>
+                        <div><label>📅 日付</label><input type="date" id="presEventDate"></div>
+                        <div><label>📍 場所</label><input type="text" id="presEventLocation" placeholder="例: 本社応接室"></div>
+                    </div>
+                    
+                    <div style="background:#fff; padding:12px; border-radius:4px; border:1px solid var(--border-color); margin-bottom:10px;">
+                        <span style="font-size:12px; font-weight:bold; color:var(--primary-color);">👥 面会者（選択または自由記入）</span>
+                        <p style="font-size:11px; color:#666; margin:2px 0 8px 0;">※複数人いる場合は、1人ずつ「リストに追加」ボタンを押してください。</p>
+                        
+                        <div class="form-row-3">
+                            <div>
+                                <label>面会者氏名</label>
+                                <div class="inline-input-group">
+                                    <select id="presAttendeeNameSelect" onchange="syncMasterInput('Name')"><option value="">-- 過去の記録 --</option></select>
+                                    <input type="text" id="presAttendeeNameInput" placeholder="直接自由記入">
+                                </div>
+                            </div>
+                            <div>
+                                <label>属性（何の人なのか）</label>
+                                <div class="inline-input-group">
+                                    <select id="presAttendeeRoleSelect" onchange="syncMasterInput('Role')"><option value="">-- 過去の記録 --</option></select>
+                                    <input type="text" id="presAttendeeRoleInput" placeholder="例: 大口顧客、融資担当">
+                                </div>
+                            </div>
+                            <div style="display:flex; align-items:flex-end;">
+                                <button class="btn btn-success" type="button" onclick="addAttendeeToTempList()">＋ リストに追加</button>
+                            </div>
+                        </div>
+                        <div style="margin-top:8px; font-size:12px;">
+                            <strong>登録予定のメンバー:</strong> 
+                            <span id="tempAttendeeDisplay" style="color:var(--accent-color); font-weight:bold;">なし</span>
+                        </div>
+                    </div>
+
+                    <div class="form-row-4">
+                        <div><label>⏰ 開始時間</label><input type="time" id="presEventStartTime" value="10:00" onchange="autoSetEndTime()"></div>
+                        <div><label>⏳ 終了時間</label><input type="time" id="presEventEndTime" value="11:00"></div>
+                        <div><label>🚌 移動時間 (分)</label><input type="number" id="presEventMoveTime" value="30"></div>
+                        <div><label>🚨 アラーム通知</label><select id="presEventAlarm"><option value="有り">有り</option><option value="無し">無し</option></select></div>
+                    </div>
+                    <div class="form-row-3">
+                        <div><label>🎫 交通費区分</label><select id="presEventTransitType"><option value="実費">実費精算</option><option value="定期">定期券（0円）</option></select></div>
+                        <div><label>💰 交通費実費額 (円)</label><input type="number" id="presEventTransitCost" value="0"></div>
+                    </div>
+                    <div class="form-group"><label>💬 備考（自由記述）</label><input type="text" id="presEventMemo" placeholder="アジェンダなど"></div>
+                    <button class="btn" onclick="addPresidentEvent()">スケジュールを保存する</button>
+                </div>
+
+                <div class="calendar-grid" id="calendar-board-target"></div>
+            </div>
+        </div>
+
+        <!-- ================= 1日の動きタイムラインページ ＆ 予定修正 ================= -->
+        <div id="page-timeline-day" class="page">
+            <div class="card">
+                <h2>⏰ 社長 1日の動き詳細ダッシュボード</h2>
+                <div style="background:#f1f2f6; padding:15px; border-radius:6px; display:flex; gap:15px; align-items:center;">
+                    <strong>🔍 表示日付選択:</strong>
+                    <input type="date" id="timelineFilterDate" value="2026-06-10" onchange="renderDayTimeline()" style="width:200px;">
+                </div>
+
+                <div style="margin-top:15px; display:flex; gap:15px; flex-wrap:wrap;">
+                    <div style="background:#2c3e50; color:white; padding:8px 12px; border-radius:4px; font-size:12px;">🕒 総移動時間: <span id="tl-summary-move">0</span> 分</div>
+                    <div style="background:#27ae60; color:white; padding:8px 12px; border-radius:4px; font-size:12px;">💵 発生交通費: ¥<span id="tl-summary-cost">0</span></div>
+                </div>
+
+                <!-- 🛠️ 予定のインライン修正・編集フォーム -->
+                <div id="timeline-edit-box" style="display:none; margin-top:20px; border:2px solid var(--warning-color); padding:15px; border-radius:6px; background:#fffdf4;">
+                    <h4 style="margin-top:0; color:#b77c1e;">📝 選択中のスケジュールを修正する</h4>
+                    <input type="hidden" id="editPresEventId">
+                    <div class="form-row-3">
+                        <div><label>予定タイトル</label><input type="text" id="editPresTitle"></div>
+                        <div><label>日付</label><input type="date" id="editPresDate"></div>
+                        <div><label>場所</label><input type="text" id="editPresLocation"></div>
+                    </div>
+                    <div class="form-row-4">
+                        <div><label>開始時間</label><input type="time" id="editPresStartTime"></div>
+                        <div><label>終了時間</label><input type="time" id="editPresEndTime"></div>
+                        <div><label>移動時間(分)</label><input type="number" id="editPresMoveTime"></div>
+                        <div><label>交通費(円)</label><input type="number" id="editPresTransitCost"></div>
+                    </div>
+                    <div class="form-group"><label>備考</label><input type="text" id="editPresMemo"></div>
+                    <button class="btn btn-warning" onclick="savePresidentEventEdit()">修正を確定保存する</button>
+                    <button class="btn btn-danger btn-small" onclick="document.getElementById('timeline-edit-box').style.display='none'">閉じる</button>
+                </div>
+
+                <div class="timeline" id="day-timeline-target"></div>
+            </div>
+        </div>
+
+        <!-- ================= 面会者・顧客リストページ ================= -->
+        <div id="page-visitors" class="page">
+            <div class="card">
+                <h2>👥 面会者・顧客データベース</h2>
+                <p style="font-size:12px; color:#666;">これまでに社長が面会した全人物の記録です。クリックすると過去の面会回数や詳細な履歴を確認できます。</p>
+                <table id="visitors-main-table"><thead><tr><th>氏名</th><th>属性（何の人なのか）</th><th>総面会回数</th><th>操作</th></tr></thead><tbody></tbody></table>
+            </div>
+
+            <div id="visitor-detail-card" class="card" style="display:none; border:2px solid var(--accent-color);">
+                <h3>📋 面会者詳細プロファイル & 過去履歴</h3>
+                <div style="background:#edf2f7; padding:15px; border-radius:6px; margin-bottom:15px;">
+                    <div style="font-size:16px; font-weight:bold; color:var(--primary-color);">氏名: <span id="v-detail-name"></span></div>
+                    <div style="font-size:13px; color:#555; margin-top:5px;">属性定義: <span id="v-detail-role" style="font-weight:bold; color:var(--purple-color);"></span></div>
+                    <div style="font-size:13px; color:#555; margin-top:3px;">累積面会回数: <span id="v-detail-count" style="font-weight:bold; color:var(--danger-color);"></span> 回</div>
+                </div>
+                <h4>📜 過去の面会履歴タイムライン</h4>
+                <div class="history-log" id="visitor-history-logs"></div>
+                <button class="btn btn-danger btn-small" style="margin-top:10px;" onclick="document.getElementById('visitor-detail-card').style.display='none'">閉じる</button>
+            </div>
+        </div>
+
+    </div>
+
+<script>
+    let orgData = null;
+    let selectedNodeId = null;
+    let presidentEvents = [];
+    let tempAttendees = [];
+    
+    // マスタデータ
+    let masterNames = ["田中一郎", "佐藤美咲", "鈴木専務"];
+    let masterRoles = ["大口顧客", "出資ベンチャー社長", "メインバンク担当"];
+
+    window.onload = function() {
+        const savedOrg = localStorage.getItem('chrraOrgData');
+        const savedPres = localStorage.getItem('chrraPresEvents');
+        const savedMName = localStorage.getItem('chrraMasterNames');
+        const savedMRole = localStorage.getItem('chrraMasterRoles');
+
+        if (savedOrg) orgData = JSON.parse(savedOrg);
+        if (savedPres) presidentEvents = JSON.parse(savedPres);
+        if (savedMName) masterNames = JSON.parse(savedMName);
+        if (savedMRole) masterRoles = JSON.parse(savedMRole);
+
+        if (orgData) {
+            document.getElementById('root-init-card').style.display = 'none';
+            document.getElementById('editor-container').style.display = 'block';
+        }
+        refreshAll();
+    };
+
+    function save() {
+        localStorage.setItem('chrraOrgData', JSON.stringify(orgData));
+        localStorage.setItem('chrraPresEvents', JSON.stringify(presidentEvents));
+        localStorage.setItem('chrraMasterNames', JSON.stringify(masterNames));
+        localStorage.setItem('chrraMasterRoles', JSON.stringify(masterRoles));
+    }
+
+    function refreshAll() {
+        renderInputTree();
+        renderCalendar();
+        renderDayTimeline();
+        updateMasterDropdowns();
+        renderVisitorsTable();
+    }
+
+    function autoSetEndTime() {
+        const startTime = document.getElementById('presEventStartTime').value;
+        if(!startTime) return;
+        let [hours, minutes] = startTime.split(':').map(Number);
+        hours = (hours + 1) % 24;
+        document.getElementById('presEventEndTime').value = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+    }
+
+    function syncMasterInput(type) {
+        const select = document.getElementById(`presAttendee${type}Select`);
+        const input = document.getElementById(`presAttendee${typeInput || type + 'Input'}`);
+        if(select.value) { input.value = select.value; }
+    }
+
+    function updateMasterDropdowns() {
+        const nSelect = document.getElementById('presAttendeeNameSelect');
+        const rSelect = document.getElementById('presAttendeeRoleSelect');
+        
+        nSelect.innerHTML = '<option value="">-- 過去の記録 --</option>';
+        masterNames.forEach(name => nSelect.innerHTML += `<option value="${name}">${name}</option>`);
+        
+        rSelect.innerHTML = '<option value="">-- 過去の記録 --</option>';
+        masterRoles.forEach(role => rSelect.innerHTML += `<option value="${role}">${role}</option>`);
+    }
+
+    function addAttendeeToTempList() {
+        const nameInput = document.getElementById('presAttendeeNameInput').value.trim();
+        const roleInput = document.getElementById('presAttendeeRoleInput').value.trim();
+
+        if(!nameInput) return alert('氏名を入力または選択してください。');
+
+        tempAttendees.push({ name: nameInput, role: roleInput || "未定" });
+
+        if(!masterNames.includes(nameInput)) masterNames.push(nameInput);
+        if(roleInput && !masterRoles.includes(roleInput)) masterRoles.push(roleInput);
+        
+        save();
+        updateMasterDropdowns();
+
+        document.getElementById('tempAttendeeDisplay').innerText = tempAttendees.map(a => `${a.name}(${a.role})`).join(', ');
+
+        document.getElementById('presAttendeeNameInput').value = "";
+        document.getElementById('presAttendeeRoleInput').value = "";
+        document.getElementById('presAttendeeNameSelect').value = "";
+        document.getElementById('presAttendeeRoleSelect').value = "";
+    }
+
+    function addPresidentEvent() {
+        const title = document.getElementById('presEventTitle').value;
+        const date = document.getElementById('presEventDate').value;
+        const startTime = document.getElementById('presEventStartTime').value;
+        const endTime = document.getElementById('presEventEndTime').value;
+        const location = document.getElementById('presEventLocation').value || "未定";
+        const moveTime = parseInt(document.getElementById('presEventMoveTime').value) || 0;
+        const transitType = document.getElementById('presEventTransitType').value;
+        const transitCost = transitType === "定期" ? 0 : (parseInt(document.getElementById('presEventTransitCost').value) || 0);
+        const memo = document.getElementById('presEventMemo').value || "";
+        const alarm = document.getElementById('presEventAlarm').value;
+
+        if(!title || !date || !startTime || !endTime) return alert('タイトル、日付、時間は必須項目です。');
+
+        presidentEvents.push({
+            id: "pres_" + Date.now(), title: title, date: date, startTime: startTime, endTime: endTime,
+            location: location, moveTime: moveTime, attendees: [...tempAttendees], transitType: transitType,
+            transitCost: transitCost, memo: memo, alarm: alarm
+        });
+
+        tempAttendees = [];
+        document.getElementById('tempAttendeeDisplay').innerText = "なし";
+        document.getElementById('presEventTitle').value = "";
+        document.getElementById('presEventMemo').value = "";
+
+        save(); refreshAll();
+        alert('スケジュールをマスタと連携して保存しました。');
+    }
+
+    function renderCalendar() {
+        const board = document.getElementById('calendar-board-target'); board.innerHTML = "";
+        for(let d=0; d<7; d++) board.innerHTML += `<div class="calendar-day-header">${["日","月","火","水","木","金","土"][d]}</div>`;
+        for(let i=0; i<1; i++) board.innerHTML += `<div class="calendar-cell" style="background:#eee;"></div>`;
+        
+        for(let day=1; day<=30; day++) {
+            let dateStr = `2026-06-${day < 10 ? '0' + day : day}`;
+            let cellContent = `<div><strong>${day}</strong></div><div style="flex-grow:1; overflow-y:auto; max-height:140px;">`;
+
+            presidentEvents.forEach((e) => {
+                if(e.date === dateStr) {
+                    let atts = e.attendees && e.attendees.length > 0 ? `<br><span style="color:#e67e22;">👥 ${e.attendees.map(a=>a.name).join(',')}</span>` : "";
+                    cellContent += `
+                        <div class="calendar-event pres" onclick="jumpToTimelineAndEdit('${e.id}', '${dateStr}', event)">
+                            👑 <b>${e.startTime}-${e.endTime}</b><br>${e.title}${atts}
+                        </div>`;
+                }
+            });
+
+            cellContent += `</div>`;
+            board.innerHTML += `<div class="calendar-cell">${cellContent}</div>`;
+        }
+    }
+
+    function jumpToTimelineAndEdit(eventId, dateStr, event) {
+        if(event) event.stopPropagation();
+        document.getElementById('timelineFilterDate').value = dateStr;
+        switchPage('timeline-day');
+        
+        const ev = presidentEvents.find(e => e.id === eventId);
+        if(ev) {
+            document.getElementById('editPresEventId').value = ev.id;
+            document.getElementById('editPresTitle').value = ev.title;
+            document.getElementById('editPresDate').value = ev.date;
+            document.getElementById('editPresLocation').value = ev.location;
+            document.getElementById('editPresStartTime').value = ev.startTime;
+            document.getElementById('editPresEndTime').value = ev.endTime;
+            document.getElementById('editPresMoveTime').value = ev.moveTime;
+            document.getElementById('editPresTransitCost').value = ev.transitCost;
+            document.getElementById('editPresMemo').value = ev.memo;
+            
+            document.getElementById('timeline-edit-box').style.display = 'block';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    }
+
+    function savePresidentEventEdit() {
+        const id = document.getElementById('editPresEventId').value;
+        const ev = presidentEvents.find(e => e.id === id);
+        if(ev) {
+            ev.title = document.getElementById('editPresTitle').value;
+            ev.date = document.getElementById('editPresDate').value;
+            ev.location = document.getElementById('editPresLocation').value;
+            ev.startTime = document.getElementById('editPresStartTime').value;
+            ev.endTime = document.getElementById('editPresEndTime').value;
+            ev.moveTime = parseInt(document.getElementById('editPresMoveTime').value) || 0;
+            ev.transitCost = parseInt(document.getElementById('editPresTransitCost').value) || 0;
+            ev.memo = document.getElementById('editPresMemo').value;
+
+            save(); refreshAll();
+            document.getElementById('timeline-edit-box').style.display = 'none';
+            alert('スケジュールを修正しました。');
+        }
+    }
+
+    function renderDayTimeline() {
+        const targetDate = document.getElementById('timelineFilterDate').value;
+        const container = document.getElementById('day-timeline-target');
+        container.innerHTML = `<div class="timeline-line"></div>`;
+
+        let dayEvents = presidentEvents.filter(e => e.date === targetDate);
+        dayEvents.sort((a,b) => a.startTime.localeCompare(b.startTime));
+
+        let totalMove = 0; let totalCost = 0;
+
+        if(dayEvents.length === 0) {
+            container.innerHTML += `<p style="text-align:center; padding:20px; color:#999;">本日の登録スケジュールはありません。</p>`;
+            document.getElementById('tl-summary-move').innerText = 0;
+            document.getElementById('tl-summary-cost').innerText = 0;
+            return;
+        }
+
+        dayEvents.forEach(e => {
+            totalMove += e.moveTime;
+            totalCost += e.transitCost;
+
+            if(e.moveTime > 0) {
+                container.innerHTML += `
+                    <div class="timeline-item">
+                        <div class="timeline-time">移動時間</div>
+                        <div class="timeline-badge move"></div>
+                        <div class="timeline-content move">
+                            <strong>🚌 移動時間: ${e.moveTime} 分</strong> (費用: ¥${e.transitCost.toLocaleString()})
+                        </div>
+                    </div>`;
+            }
+
+            let attBadges = e.attendees && e.attendees.length > 0 
+                ? e.attendees.map(a => `<span style="background:#e67e22; color:white; padding:2px 6px; border-radius:3px; font-size:11px; margin-right:4px; cursor:pointer;" onclick="switchPage('visitors'); openVisitorDetail('${a.name}');">${a.name} [${a.role}]</span>`).join('') 
+                : '<span style="color:#999;">なし</span>';
+
+            container.innerHTML += `
+                <div class="timeline-item">
+                    <div class="timeline-time">${e.startTime} 〜 ${e.endTime}</div>
+                    <div class="timeline-badge meeting"></div>
+                    <div class="timeline-content">
+                        <div style="float:right;"><button class="btn btn-warning btn-small" onclick="jumpToTimelineAndEdit('${e.id}','${e.date}',event)">⚙️ 編集</button></div>
+                        <strong style="font-size:14px; color:var(--primary-color);">👑 ${e.title}</strong>
+                        <div style="margin-top:5px; font-size:12px;">📍 <b>場所:</b> ${e.location}</div>
+                        <div style="margin-top:5px; font-size:12px;">👥 <b>同席・面会者:</b> ${attBadges}</div>
+                        ${e.memo ? `<div style="margin-top:5px; background:#fff; padding:5px; border-radius:4px; font-size:11px; border-left:2px solid var(--warning-color);">📝 備考: ${e.memo}</div>` : ''}
+                    </div>
+                </div>`;
+        });
+
+        document.getElementById('tl-summary-move').innerText = totalMove;
+        document.getElementById('tl-summary-cost').innerText = totalCost.toLocaleString();
+    }
+
+    function renderVisitorsTable() {
+        const tbody = document.querySelector('#visitors-main-table tbody');
+        tbody.innerHTML = "";
+        let visitorMap = {};
+
+        presidentEvents.forEach(e => {
+            if(e.attendees && e.attendees.length > 0) {
+                e.attendees.forEach(a => {
+                    if(!visitorMap[a.name]) { visitorMap[a.name] = { role: a.role, count: 0, histories: [] }; }
+                    visitorMap[a.name].count++;
+                    visitorMap[a.name].histories.push(`<b>📅 ${e.date} (${e.startTime}〜${e.endTime})</b><br>・内容: ${e.title}<br>・場所: ${e.location}<br>・備考: ${e.memo || 'なし'}<br><hr style="border:0; border-top:1px dashed #444; margin:5px 0;">`);
+                });
+            }
+        });
+
+        const keys = Object.keys(visitorMap);
+        if(keys.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#999;">面会履歴のある人物データはありません。</td></tr>`;
+            return;
+        }
+
+        keys.forEach(name => {
+            let info = visitorMap[name];
+            tbody.innerHTML += `
+                <tr>
+                    <td><strong>${name}</strong></td>
+                    <td><span style="background:var(--purple-color); color:white; padding:2px 5px; border-radius:3px;">${info.role}</span></td>
+                    <td style="font-weight:bold; color:var(--danger-color);">${info.count} 回</td>
+                    <td><button class="btn btn-small" onclick="openVisitorDetail('${name}')">👁️ 履歴詳細を表示</button></td>
+                </tr>`;
+        });
+    }
+
+    function openVisitorDetail(name) {
+        let visitorMap = {};
+        presidentEvents.forEach(e => {
+            if(e.attendees) {
+                e.attendees.forEach(a => {
+                    if(!visitorMap[a.name]) visitorMap[a.name] = { role: a.role, count: 0, histories: [] };
+                    visitorMap[a.name].count++;
+                    visitorMap[a.name].histories.push(`<b>📅 ${e.date} (${e.startTime}〜${e.endTime})</b><br>・内容: ${e.title}<br>・場所: ${e.location}<br>・備考: ${e.memo || 'なし'}<br><hr style="border:0; border-top:1px dashed #444; margin:5px 0;">`);
+                });
+            }
+        });
+
+        const info = visitorMap[name];
+        if(info) {
+            document.getElementById('v-detail-name').innerText = name;
+            document.getElementById('v-detail-role').innerText = info.role;
+            document.getElementById('v-detail-count').innerText = info.count;
+            document.getElementById('visitor-history-logs').innerHTML = info.histories.reverse().join('');
+            document.getElementById('visitor-detail-card').style.display = 'block';
+            window.scrollTo({ top: document.getElementById('visitor-detail-card').offsetTop, behavior: 'smooth' });
+        }
+    }
+
+    function initRootCompany() {
+        const name = document.getElementById('rootName').value; if(!name) return;
+        orgData = { id: "node_"+Date.now(), name: name, type: "会社", level: "最上位親会社", children: [], employees: [], tasks: [] };
+        save(); document.getElementById('root-init-card').style.display = 'none'; document.getElementById('editor-container').style.display = 'block'; refreshAll();
+    }
+    function findNodeById(root, id) { if (!root) return null; if (root.id === id) return root; for (let child of root.children) { let found = findNodeById(child, id); if (found) return found; } return null; }
+    function selectNode(id) { selectedNodeId = id; const n = findNodeById(orgData, id); if(n) document.getElementById('selected-node-name').innerText = n.name; renderInputTree(); }
+    function addChildNode() { const p = findNodeById(orgData, selectedNodeId); p.children.push({ id:"node_"+Date.now(), name:document.getElementById('newName').value, type:"部署", level:"部署", children:[], employees:[], tasks:[] }); save(); refreshAll(); }
+    function renderInputTree() { const c = document.getElementById('input-tree-root'); c.innerHTML = orgData ? `<div onclick="selectNode('${orgData.id}')" style="cursor:pointer; color:var(--accent-color);">📁 ${orgData.name} (タップして選択)</div>` : ""; }
+
+    function switchPage(pageId) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.nav-buttons button').forEach(b => b.classList.remove('active'));
+        document.getElementById(`page-${pageId}`).classList.add('active');
+        document.getElementById(`nav-${pageId}`).classList.add('active');
+        refreshAll();
+    }
+</script>
+</body>
+</html>
